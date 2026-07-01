@@ -1,0 +1,14 @@
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+COPY *.csproj ./
+RUN dotnet restore -r linux-x64
+COPY . .
+RUN dotnet publish -c Release -r linux-x64 --self-contained true -p:InvariantGlobalization=true -o /app/publish
+
+# Runtime base from a NON-mcr registry (unknown trusted-source -> libc=unknown, OTel inject skip)
+FROM public.ecr.aws/docker/library/debian:12-slim
+WORKDIR /app
+COPY --from=build /app/publish .
+ENV ASPNETCORE_URLS=http://+:8080
+EXPOSE 8080
+ENTRYPOINT ["./net-df-private-registry"]
